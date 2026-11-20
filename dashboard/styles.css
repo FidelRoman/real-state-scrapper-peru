@@ -500,6 +500,11 @@ body::before {
 
 #map { height: 560px; width: 100%; background: #0a0c10; }
 
+/* Oscurece solo las teselas de OpenStreetMap; conserva los colores de los datos. */
+#map .map-basemap {
+  filter: grayscale(1) invert(1) brightness(0.85) contrast(0.9);
+}
+
 .map-legend {
   position: absolute;
   left: 16px;

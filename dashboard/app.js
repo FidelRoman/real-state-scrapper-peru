@@ -267,16 +267,13 @@
       attributionControl: true
     }).setView([-12.06, -77.02], 11);
 
-    var attr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · &copy; <a href="https://carto.com/attributions">CARTO</a>';
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',
-      { attribution: attr, maxZoom: 19, subdomains: 'abcd' }).addTo(map);
-
-    // Etiquetas por encima de la coropleta pero por debajo de los proyectos.
-    map.createPane('labels');
-    map.getPane('labels').style.zIndex = 450;
-    map.getPane('labels').style.pointerEvents = 'none';
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',
-      { maxZoom: 19, subdomains: 'abcd', pane: 'labels' }).addTo(map);
+    // OpenStreetMap Standard no requiere API key e incluye las etiquetas.
+    // La clase aplica el tema oscuro solo al fondo, sin alterar los proyectos.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      className: 'map-basemap'
+    }).addTo(map);
 
     // Los distritos son solo contexto geográfico: contorno, sin interacción
     // alguna, para que el ratón siempre alcance las burbujas que tienen debajo.

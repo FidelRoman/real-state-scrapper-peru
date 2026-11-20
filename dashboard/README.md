@@ -3,6 +3,17 @@
 Tablero web (HTML + JS, sin build step) sobre los datos que scrapea este repo.
 Mapa con coropleta por distrito, filtros cruzados, siete gráficos y tabla de unidades.
 
+## Mapa sin API key
+
+El mapa usa Leaflet con las teselas de OpenStreetMap Standard
+(`https://tile.openstreetmap.org/{z}/{x}/{y}.png`), sin clave ni registro.
+Las etiquetas vienen incluidas; el tema oscuro se aplica con CSS solo al mapa base,
+sin cambiar los colores de los proyectos, distritos o leyendas.
+
+Se mantiene la atribución visible y la caché normal del navegador conforme a la
+[política de uso de teselas](https://operations.osmfoundation.org/policies/tiles/).
+No se precargan mapas ni se ofrecen descargas sin conexión.
+
 ## Regenerar los datos
 
 ```bash

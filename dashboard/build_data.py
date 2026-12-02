@@ -24,6 +24,8 @@ import re
 import statistics
 import sys
 from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -31,6 +33,8 @@ SHEET_ID = "17as6JwYUiOcluCzaDG_gpuY4ic7emL6k-TYITGJFx5g"
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from projects.get_projects import project_id
 DASH = os.path.join(ROOT, "dashboard")
 OUT_DIR = os.path.join(DASH, "data")
 SNAP_DIR = os.path.join(DASH, "snapshot")
@@ -76,7 +80,11 @@ def _tab_to_df(sheet, name):
 
 def load_sources():
     """Lee proyectos y distritos del Sheet; si falla, cae al snapshot commiteado."""
-    client = _sheet_client()
+    try:
+        client = _sheet_client()
+    except (ValueError, KeyError) as exc:
+        print(f"  Credenciales no utilizables ({type(exc).__name__}); se usará el snapshot.")
+        client = None
     if client is not None:
         try:
             sheet = client.open_by_key(SHEET_ID)
@@ -111,9 +119,42 @@ def load_units():
     files = sorted(glob.glob(os.path.join(ROOT, "data", "departments_info_new_*.csv")))
     if not files:
         sys.exit("No se encontraron data/departments_info_new_*.csv")
-    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    frames = []
+    for filename in files:
+        try:
+            frame = pd.read_csv(filename, keep_default_na=False)
+        except pd.errors.EmptyDataError:
+            print(f"  Aviso: se ignora el CSV sin cabecera {os.path.basename(filename)}.")
+            continue
+        if frame.empty:
+            continue
+        required = {"proyecto_link", "precio", "area", "disponible", "modelo"}
+        if not required.issubset(frame.columns):
+            raise ValueError(f"Esquema de unidades inválido: {filename}")
+        frames.append(frame)
+    if not frames:
+        sys.exit("No hay unidades válidas; no se sobrescribirá el dashboard.")
+    df = pd.concat(frames, ignore_index=True)
     print(f"  {len(df)} unidades leídas de {len(files)} archivos.")
     return df
+
+
+def merge_catalog(geolocated):
+    """Actualiza el catálogo y conserva las coordenadas revisadas en el Sheet."""
+    filename = Path(ROOT) / "data" / "projects_data.csv"
+    catalog = pd.read_csv(filename, dtype=str, keep_default_na=False)
+    if catalog.empty or "proyecto_link" not in catalog:
+        raise ValueError("El catálogo de proyectos está vacío o no tiene enlaces.")
+    previous = {project_id(row["proyecto_link"]): row
+                for row in geolocated.fillna("").to_dict("records")}
+    records = []
+    for row in catalog.to_dict("records"):
+        old = previous.get(project_id(row["proyecto_link"]), {})
+        for coordinate in ("latitude", "longitude"):
+            if _num(old.get(coordinate)) is not None:
+                row[coordinate] = old[coordinate]
+        records.append(row)
+    return pd.DataFrame(records).fillna("")
 
 
 # --------------------------------------------------------------------------- #
@@ -335,7 +376,14 @@ def district_lookup(districts_raw):
 def main():
     print("Leyendo fuentes...")
     projects_raw, districts_raw = load_sources()
+    projects_raw = merge_catalog(projects_raw)
+    districts_raw = districts_raw.fillna("")
     units_raw = load_units()
+
+    links_by_id = {project_id(link): link for link in projects_raw["proyecto_link"]}
+    units_raw["proyecto_link"] = units_raw["proyecto_link"].map(
+        lambda link: links_by_id.get(project_id(link), link)
+    )
 
     print("Normalizando...")
     lookup = district_lookup(districts_raw)
@@ -345,12 +393,14 @@ def main():
     # Solo conservamos unidades de proyectos geolocalizados (el dashboard es un mapa).
     links = {p["link"] for p in proyectos}
     unidades = [u for u in unidades if u["link"] in links]
+    if not proyectos or not unidades:
+        sys.exit("No hay proyectos geolocalizados con modelos; se conserva el dashboard anterior.")
 
     geojson = build_geojson(districts_raw, proyectos)
 
     payload = {
         "meta": {
-            "generado": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "generado": datetime.now(ZoneInfo("America/Lima")).strftime("%Y-%m-%d %H:%M"),
             "usd_pen": USD_PEN,
             "n_proyectos": len(proyectos),
             "n_unidades": len(unidades),
@@ -360,11 +410,16 @@ def main():
         "unidades": unidades,
     }
 
+    status_file = Path(ROOT) / "data" / "scrape_status.json"
+    if status_file.exists():
+        payload["meta"]["detalle_actualizacion"] = json.loads(status_file.read_text())
+
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "dashboard.json"), "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     with open(os.path.join(OUT_DIR, "districts.geojson"), "w", encoding="utf-8") as fh:
-        json.dump(geojson, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump(geojson, fh, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    projects_raw.to_csv(PROJECTS_SNAPSHOT, index=False, encoding="utf-8")
 
     sin_geo = len(projects_raw) - len(proyectos)
     con_unidades = sum(1 for p in proyectos if p["n_modelos"])

@@ -2003,6 +2003,14 @@
     BOUNDS.area = [Math.floor(Math.min.apply(null, areas) / 5) * 5, Math.ceil(Math.max.apply(null, areas) / 5) * 5];
 
     text('meta-fecha', 'Actualizado ' + (DATA.meta.generado || '—'));
+    var detalle = DATA.meta.detalle_actualizacion;
+    if (detalle && (detalle.proyectos_con_detalle_anterior || detalle.proyectos_sin_detalle)) {
+      text('meta-fecha', 'Catálogo ' + (DATA.meta.generado || '—') + ' · detalle parcial');
+      document.getElementById('meta-fecha').title =
+        detalle.proyectos_actualizados + ' proyectos con detalle actualizado; ' +
+        detalle.proyectos_con_detalle_anterior + ' conservan el último detalle disponible; ' +
+        detalle.proyectos_sin_detalle + ' sin detalle. La fuente no permitió actualizar todas las fichas.';
+    }
     text('meta-tc', 'US$ 1 = S/ ' + nf1.format(DATA.meta.usd_pen || 0));
     text('meta-cobertura', fmtInt(DATA.meta.n_proyectos) + ' proyectos · ' +
       fmtInt(DATA.meta.n_unidades) + ' modelos · ' + fmtInt(DATA.meta.n_distritos) + ' distritos');

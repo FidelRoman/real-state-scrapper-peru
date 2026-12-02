@@ -24,14 +24,30 @@ Fuentes que combina:
 
 | Fuente | Qué aporta |
 |---|---|
-| Google Sheet `projects_data_updated` | proyectos con `latitude` / `longitude` |
+| `data/projects_data.csv` | catálogo público actual de departamentos, oficinas, casas y lotes en los ubigeos de Lima configurados |
+| Google Sheet `projects_data_updated` | coordenadas revisadas; tienen prioridad sobre las del catálogo para proyectos existentes |
 | Google Sheet `ubigeos` | nombres de distrito y polígonos (`geo_shape`) |
 | `data/departments_info_new_*.csv` | unidades (modelo, área, precio, dormitorios, entrega) |
 
 Las credenciales salen de `tools.json` en la raíz del repo o de la variable de entorno
 `GOOGLE_SERVICE_ACCOUNT_JSON`. **Si no hay ninguna de las dos**, el script usa el
 snapshot commiteado en `dashboard/snapshot/` y funciona igual (con las coordenadas de
-la última ejecución con credenciales).
+la última ejecución con credenciales y las del catálogo para proyectos nuevos).
+
+El catálogo se lee de `search_all_data` en los listados públicos de Nexo, con una
+validación del total para evitar usar únicamente las primeras 24 tarjetas. El API
+antiguo `/api/get_project_by_district` ya no se utiliza.
+
+Si una ficha devuelve HTTP 403/404, falla la red o no hay modelos legibles, se conserva
+el último detalle válido de ese proyecto. Los modelos nuevos reemplazan los anteriores
+solo cuando se obtienen correctamente. Cada CSV, incluso un bloque sin modelos, lleva
+cabecera; el ETL también tolera archivos antiguos sin cabecera. Si no existe ningún
+modelo válido, el proceso falla y no publica un tablero vacío.
+
+`data/scrape_status.json` registra los proyectos actualizados, los que conservan detalle
+anterior, los que no tienen detalle y los errores de la fuente. El dashboard muestra
+**detalle parcial** cuando corresponde y el resumen está disponible al pasar el cursor
+sobre la fecha del catálogo. La fecha se muestra en `America/Lima`.
 
 Salida — commiteada, porque es lo que sirve GitHub Pages:
 
@@ -53,13 +69,24 @@ directamente con `file://` no deja que el navegador haga `fetch` de los JSON.
 
 ## Publicación
 
-El workflow `.github/workflows/scraper.yml` regenera los datos cada domingo y publica
-`dashboard/` en GitHub Pages. Para que funcione hay que hacer dos cosas una sola vez:
+El workflow `.github/workflows/scraper.yml` verifica las regresiones y regenera los datos
+cada domingo. `.github/workflows/pages.yml` publica `dashboard/` después de un scraper
+exitoso o de un cambio del dashboard en `main`. Un scraper fallido no dispara una nueva
+publicación. Para que funcione hay que hacer dos cosas una sola vez:
 
 1. Crear el secret `GOOGLE_SERVICE_ACCOUNT_JSON` con el contenido de `tools.json`
    (Settings → Secrets and variables → Actions). Sin él el sitio se publica igual,
    pero las coordenadas dejan de refrescarse.
 2. Activar Pages: Settings → Pages → Source: **GitHub Actions**.
+
+Verificación local de la automatización:
+
+```bash
+python -m unittest discover -s tests -v
+python projects/get_projects.py
+python departments/run_project_info_batch.py
+python dashboard/build_data.py
+```
 
 ## Notas de diseño
 

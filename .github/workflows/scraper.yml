@@ -16,6 +16,9 @@ concurrency:
 jobs:
   run-scraper:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      PYTHONUNBUFFERED: '1'
     steps:
       - name: Checkout del código
         uses: actions/checkout@v4
@@ -29,6 +32,9 @@ jobs:
       - name: Instalar dependencias de Python
         run: pip install -r requirements.txt
           
+      - name: Verificar regresiones del scraper
+        run: python -m unittest discover -s tests -v
+
       - name: Ejecutar get_projects.py (Paso 1)
         run: python projects/get_projects.py
         
@@ -47,9 +53,13 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add data/*.csv dashboard/data dashboard/snapshot
-          git commit -m "Actualización automática de datos [skip ci]" || echo "No hay cambios para guardar"
-          git push
+          git add data/*.csv data/scrape_status.json dashboard/data dashboard/snapshot
+          if git diff --cached --quiet; then
+            echo "No hay cambios para guardar"
+            exit 0
+          fi
+          git commit -m "Actualización automática de datos [skip ci]"
+          git push origin HEAD:main
 
 # La publicación en GitHub Pages vive en .github/workflows/pages.yml, que se
 # dispara al terminar este workflow y también con cada push a dashboard/.

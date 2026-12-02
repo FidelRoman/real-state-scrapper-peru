@@ -2005,7 +2005,8 @@
     text('meta-fecha', 'Actualizado ' + (DATA.meta.generado || '—'));
     var detalle = DATA.meta.detalle_actualizacion;
     if (detalle && (detalle.proyectos_con_detalle_anterior || detalle.proyectos_sin_detalle)) {
-      text('meta-fecha', 'Catálogo ' + (DATA.meta.generado || '—') + ' · detalle parcial');
+      text('meta-fecha', 'Catálogo ' + (DATA.meta.generado || '—') +
+        (detalle.proyectos_actualizados ? ' · detalle parcial' : ' · detalle anterior'));
       document.getElementById('meta-fecha').title =
         detalle.proyectos_actualizados + ' proyectos con detalle actualizado; ' +
         detalle.proyectos_con_detalle_anterior + ' conservan el último detalle disponible; ' +

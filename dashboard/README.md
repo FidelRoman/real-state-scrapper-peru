@@ -46,7 +46,7 @@ modelo válido, el proceso falla y no publica un tablero vacío.
 
 `data/scrape_status.json` registra los proyectos actualizados, los que conservan detalle
 anterior, los que no tienen detalle y los errores de la fuente. El dashboard muestra
-**detalle parcial** cuando corresponde y el resumen está disponible al pasar el cursor
+**detalle parcial**, o **detalle anterior** si no se actualizó ninguna ficha. El resumen está disponible al pasar el cursor
 sobre la fecha del catálogo. La fecha se muestra en `America/Lima`.
 
 Salida — commiteada, porque es lo que sirve GitHub Pages:

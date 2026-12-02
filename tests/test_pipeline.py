@@ -1,4 +1,5 @@
 import json
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,7 +65,9 @@ class BatchTests(unittest.TestCase):
             pd.DataFrame({'proyecto_link': links}).to_csv(root / 'projects_data.csv', index=False)
             pd.DataFrame([unit()]).to_csv(root / 'departments_info_new_1.csv', index=False)
             (root / 'departments_info_new_3.csv').write_text('\n')
-            with patch.object(batch, 'probe', return_value=403), patch.object(batch, 'create_driver') as driver:
+            with patch.object(batch, 'probe', return_value=403), \
+                    patch.object(batch, 'create_driver') as driver, \
+                    patch('sys.stdout', new=io.StringIO()):
                 batch.main(root)
             driver.assert_not_called()
             self.assertEqual(len(pd.read_csv(root / 'departments_info_new_1.csv')), 1)
@@ -83,7 +86,7 @@ class BatchTests(unittest.TestCase):
             pd.DataFrame({'proyecto_link': [NEW_LINK]}).to_csv(root / 'projects_data.csv', index=False)
             target = root / 'departments_info_new_1.csv'
             target.write_text('\n')
-            with patch.object(batch, 'probe', return_value=403):
+            with patch.object(batch, 'probe', return_value=403), patch('sys.stdout', new=io.StringIO()):
                 with self.assertRaises(RuntimeError):
                     batch.main(root)
             self.assertEqual(target.read_text(), '\n')

@@ -1,10 +1,10 @@
 {
-  "consultado": "2026-12-06T09:15:18-05:00",
-  "proyectos_consultados": 770,
+  "consultado": "2026-12-13T14:47:13-05:00",
+  "proyectos_consultados": 769,
   "proyectos_actualizados": 0,
-  "proyectos_con_detalle_anterior": 703,
-  "proyectos_sin_detalle": 67,
+  "proyectos_con_detalle_anterior": 697,
+  "proyectos_sin_detalle": 72,
   "errores": {
-    "HTTP 403": 770
+    "HTTP 403": 769
   }
 }
